@@ -11,8 +11,8 @@ const socialLinks = [
   { label: "LinkedIn", href: "https://www.linkedin.com/in/jyotii-bhardwaj/" },
   { label: "Facebook", href: "https://www.facebook.com/bhardwajjyotii1177/" },
   { label: "Instagram", href: "https://www.instagram.com/jyotiibhardwaj17/" },
+  { label: "Discord", href: "https://discord.com/users/1522156933900144778" },
   { label: "WhatsApp", href: contact.whatsapp },
-  { label: "Call Me", href: "tel:+917018064180" },
 ];
 
 export const metadata = pageMetadata("/contact", "Contact Jyotii Bhardwaj | Freelance Next.js Developer", "Discuss your next website with Jyotii Bhardwaj. Get in touch for freelance Next.js development, React websites, UI/UX design, and GSAP animations.");
@@ -40,7 +40,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          <nav aria-label="Social links" className="mt-16 border-t border-line pt-8 sm:mt-20">
+          <nav aria-label="Social links" className="mt-16 border-t border-line pt-8 sm:mt-20" style={{ containerType: "inline-size" }}>
             <p className="mb-5 text-xs font-semibold uppercase tracking-[0.24em] text-muted">Find me elsewhere</p>
             <div className="flex flex-wrap gap-x-8 gap-y-4">
               {socialLinks.map(({ label, href }) => (
@@ -49,6 +49,23 @@ export default function ContactPage() {
                 </a>
               ))}
             </div>
+            <p className="mb-5 mt-5 text-xs font-semibold uppercase tracking-[0.24em] text-muted">Reach Me</p>
+            <a
+              href="tel:+917018064180"
+              className="font-display text-4xl w-full font-bold tracking-tight sm:text-6xl bg-clip-text text-transparent bg-gradient-to-b from-neutral-200 to-neutral-600"
+              style={{ display: "block", fontSize: "13.8cqw", lineHeight: 1.1, whiteSpace: "nowrap" }}
+            >
+              +917018064180
+            </a>
+            <p className="mb-5 mt-5 text-xs font-semibold uppercase tracking-[0.24em] text-muted">Mail Me</p>
+            <a
+              href="mailto:jyotiibhardwaj11@gmail.com"
+              className="font-display text-4xl w-full font-bold tracking-tight sm:text-6xl bg-clip-text text-transparent bg-gradient-to-b from-neutral-200 to-neutral-600"
+              style={{ display: "block", fontSize: "7.5cqw", lineHeight: 1.1, whiteSpace: "nowrap" }}
+            >
+              jyotiibhardwaj11@gmail.com
+            </a>
+
           </nav>          
         </div>
       </main>
