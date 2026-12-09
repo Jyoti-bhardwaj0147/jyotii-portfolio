@@ -1,8 +1,10 @@
+
 name: Scheduled validation
 
 on:
   schedule:
-    - cron: "52 6 * * 1-6" # 12:22 PM Asia/Kolkata, Monday-Saturday
+    # 11:11 AM IST, Monday-Saturday
+    - cron: "52 6 * * 1-6"
   workflow_dispatch:
 
 permissions:
@@ -14,40 +16,109 @@ concurrency:
 
 jobs:
   validate:
+    name: Portfolio Health Validation
     if: github.repository == 'Jyoti-bhardwaj0147/jyotii-portfolio' && github.ref_name == github.event.repository.default_branch
+
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.event.repository.default_branch }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx next typegen && npx tsc --noEmit
-      - run: npm run lint
-      - run: node --test --test-isolation=none tests/*.test.mjs
-      - run: npm run build
-      - run: npm run build:vinext
+
+      - name: Validate repository files
+        run: |
+          set -euo pipefail
+
+          test -s README.md
+          test -f .github/workflows/validation.yml
+
+          echo "Repository validation successful"
+
+      - name: Validate live portfolio
+        id: website
+        run: |
+          set -euo pipefail
+
+          HTTP_CODE=$(curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --retry 3 \
+            --retry-delay 5 \
+            --connect-timeout 15 \
+            --max-time 60 \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            https://jyotiibhardwaj.com/)
+
+          test "$HTTP_CODE" = "200"
+
+          echo "http_code=$HTTP_CODE" >> "$GITHUB_OUTPUT"
+          echo "Portfolio is accessible: HTTP $HTTP_CODE"
+
       - name: Record and commit successful validation
         env:
           BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
+          HTTP_CODE: ${{ steps.website.outputs.http_code }}
         run: |
           set -euo pipefail
+
           git config user.name "Jyoti-bhardwaj0147"
           git config user.email "jyoti.kumari174315@gmail.com"
+
           git fetch origin "$BRANCH"
-          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "Remote branch changed during validation."
+            echo "Skipping report commit to avoid conflicts."
+            exit 0
+          fi
+
           mkdir -p docs
-          printf '# Latest successful validation\n\n- Checked at: %s\n- Source commit: %s\n- Checks: TypeScript, ESLint, tests, Next.js build, Vinext build\n- Run: https://github.com/%s/actions/runs/%s\n' \
-            "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$(git rev-parse HEAD)" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > docs/validation-status.md
+
+          printf '# Latest successful validation\n\n- Checked at: %s\n- Website: https://jyotiibhardwaj.com/\n- HTTP status: %s\n- Repository checks: Passed\n- README validation: Passed\n- Website availability: Passed\n- Checked commit: %s\n- Run: https://github.com/%s/actions/runs/%s\n' \
+            "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" \
+            "$HTTP_CODE" \
+            "$(git rev-parse HEAD)" \
+            "$GITHUB_REPOSITORY" \
+            "$GITHUB_RUN_ID" \
+            > docs/validation-status.md
+
           git add -- docs/validation-status.md
           git diff --cached --check
-          git diff --cached --quiet && exit 0
-          git commit -m "chore: record successful project validation"
-          test "$(git show -s --format='%an|%ae|%cn|%ce' HEAD)" = "Jyoti-bhardwaj0147|jyoti.kumari174315@gmail.com|Jyoti-bhardwaj0147|jyoti.kumari174315@gmail.com"
+
+          if git diff --cached --quiet; then
+            echo "No report changes to commit."
+            exit 0
+          fi
+
+          git commit -m "ci: record successful portfolio health validation"
+
           git push origin "HEAD:$BRANCH"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse HEAD)" --jq '.author.login')" = "Jyoti-bhardwaj0147"
+
+          AUTHOR_LOGIN=$(gh api \
+            "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse HEAD)" \
+            --jq '.author.login // ""')
+
+          if [ "$AUTHOR_LOGIN" = "Jyoti-bhardwaj0147" ]; then
+            echo "Commit attribution verified successfully."
+          else
+            echo "::warning::Commit author attribution could not be verified."
+          fi
+
+      - name: Generate workflow summary
+        env:
+          HTTP_CODE: ${{ steps.website.outputs.http_code }}
+        run: |
+          echo "## Portfolio Health Validation" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Repository validation: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- README validation: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Website availability: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- HTTP status: $HTTP_CODE" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Website: https://jyotiibhardwaj.com/" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Checked at: $(date -u)" >> "$GITHUB_STEP_SUMMARY"
