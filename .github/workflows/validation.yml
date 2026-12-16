@@ -97,7 +97,7 @@ jobs:
             exit 0
           fi
 
-          git commit -m "ci: record successful portfolio health validation"
+          git commit -m "ci: Record validation successful."
 
           git push origin "HEAD:$BRANCH"
 
